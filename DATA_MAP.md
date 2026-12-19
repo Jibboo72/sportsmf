@@ -25,9 +25,12 @@ Each tries the same-origin `jibboo72.github.io` path first, then `raw.githubuser
 | callsheet-data | `data/odds-2026.json` | prices |
 | callsheet-data | `data/ratings-2026.json` | NFL power ratings |
 | callsheet-data | `data/weather-2026.json`, `data/experts-2026.json` | weather flags, expert crowd |
+| callsheet-data | `data/watch.json` (raw.githubusercontent.com) | the **Game Watch widget** (Claude iPhone widget, not this page): your pending bets and the teams that decide them |
 | scoresheet | `docs/data/board.json` | NHL prop board (game page › Bet › Props) |
 | Hoops-Props | `docs/data/board.json` | NBA prop board (game page › Bet › Props) — matched by ESPN game id |
 
 ## Live feeds (from your phone)
 
 ESPN site + standings APIs, MLB Stats API, ESPN team logos.
+
+Game Watch widget (Claude app on iPhone, since 2026-12-19): ESPN `/teams/<id>` (each favorite team's and bet team's `nextEvent`) plus `callsheet-data/data/watch.json`. Its rows open `sportsmf.html?g=<league>.<ESPN game id>`, which jumps straight to that game.

@@ -543,7 +543,7 @@ const TEAM_LGS = LEAGUES.filter(l => l.type === 'team');
 const COLLEGE_LGS = LEAGUES.filter(l => l.college);
 const BOOKS = ['DraftKings','FanDuel','Bet365','BetMGM','Fanatics','Hard Rock','theScore','BetRivers','betPARX','Caesars','ESPN BET'];
 const BOOK_MAP = {draftkings:'DraftKings', fanduel:'FanDuel', betmgm:'BetMGM', caesars:'Caesars', espnbet:'ESPN BET', bet365:'Bet365', fanatics:'Fanatics', hardrock:'Hard Rock', hardrockbet:'Hard Rock', betrivers:'BetRivers', thescore:'theScore', betparx:'betPARX'};
-const BUILD = '2026-12-13 v61';
+const BUILD = '2026-12-19 v62';
 /* The Call Sheet lives on the same site (jibboo72.github.io), so its saved
    data and its published odds file are both readable from here. */
 const CS_KEY = 'nfl-call-sheet-v3';
@@ -5802,6 +5802,16 @@ if (darkQ && darkQ.addEventListener) darkQ.addEventListener('change', () => { if
 applyTheme();
 
 /* ================= BOOT ================= */
+/* Deep link from the Game Watch widget: sportsmf.html?g=nfl.401772900 opens that game. */
+(function(){
+  try {
+    const m = String(new URLSearchParams(location.search).get('g') || '').match(/^([a-z]+)\.(\d+)$/);
+    if (m && LG[m[1]]){
+      R.stack = [{name: 'tonight', p: {}}, {name: 'game', p: {lg: m[1], path: LG[m[1]].path, id: m[2]}}];
+      history.replaceState(null, '', location.pathname);
+    }
+  } catch (e){}
+})();
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => tab(b.dataset.tab)));
 $('#logoBtn').addEventListener('click', () => tab('tonight'));
 if (DEMO){ const pill = document.createElement('span'); pill.className = 'demo-pill'; pill.textContent = 'DEMO'; $('#logoBtn').appendChild(pill); document.title = 'SportsMF · Demo'; }
