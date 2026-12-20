@@ -543,7 +543,7 @@ const TEAM_LGS = LEAGUES.filter(l => l.type === 'team');
 const COLLEGE_LGS = LEAGUES.filter(l => l.college);
 const BOOKS = ['DraftKings','FanDuel','Bet365','BetMGM','Fanatics','Hard Rock','theScore','BetRivers','betPARX','Caesars','ESPN BET'];
 const BOOK_MAP = {draftkings:'DraftKings', fanduel:'FanDuel', betmgm:'BetMGM', caesars:'Caesars', espnbet:'ESPN BET', bet365:'Bet365', fanatics:'Fanatics', hardrock:'Hard Rock', hardrockbet:'Hard Rock', betrivers:'BetRivers', thescore:'theScore', betparx:'betPARX'};
-const BUILD = '2026-12-19 v62';
+const BUILD = '2026-12-20 v63';
 /* The Call Sheet lives on the same site (jibboo72.github.io), so its saved
    data and its published odds file are both readable from here. */
 const CS_KEY = 'nfl-call-sheet-v3';
@@ -606,7 +606,19 @@ function save(){ store.set('themeSet', true); store.set('favs', S.favs); store.s
    it's the freshest). */
 const CS_SYNC_API = 'https://api.github.com/repos/Jibboo72/callsheet-data/contents/data/sync.json?ref=main';
 const CS_SYNC_RAW = 'https://raw.githubusercontent.com/Jibboo72/callsheet-data/main/data/sync.json';
-let CS_REMOTE = (() => { try { return JSON.parse(localStorage.getItem('smf.csRemote') || 'null'); } catch (e){ return null; } })();
+/* Only the bets, card picks and week are kept: the whole file is 1.3M characters, and it shares
+   Safari's ~5 MB with the Call Sheet, whose own saves failed on 2026-12-20
+   when the two full copies no longer fit. */
+const csSlim = d => ({_sync: d._sync, week: d.week, cards: d.cards, bank: {bets: (d.bank && d.bank.bets) || []}});
+let CS_REMOTE = (() => { try {
+  const r = JSON.parse(localStorage.getItem('smf.csRemote') || 'null');
+  if (r && r.data && (r.data.propLog || r.data.snap || r.data.todayLog)){   // older full copy: shrink it now
+    r.data = csSlim(r.data);
+    localStorage.removeItem('smf.csRemote');
+    localStorage.setItem('smf.csRemote', JSON.stringify(r));
+  }
+  return r;
+} catch (e){ return null; } })();
 let _csRemoteAt = 0;
 function csState(){
   let local = null;
@@ -629,7 +641,7 @@ async function loadRemoteCS(force){
   if (!data || !data.bank) return;
   const at = (data._sync && data._sync.at) || '';
   if (CS_REMOTE && CS_REMOTE.at === at) return;
-  CS_REMOTE = {at, data};
+  CS_REMOTE = {at, data: csSlim(data)};
   try { localStorage.setItem('smf.csRemote', JSON.stringify(CS_REMOTE)); } catch (e){}
   _cs = {t: 0, v: []};
 }
