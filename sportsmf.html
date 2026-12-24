@@ -471,6 +471,18 @@ textarea{padding:10px 12px;min-height:110px;font-size:14px}
 .foot.rz .ln{font-weight:800}
 .card.rzc{box-shadow:inset 4px 0 0 #D50A0A}
 .minif + .sub{margin-top:2px}
+.ldr{margin-top:10px;display:flex;flex-direction:column}
+.lrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 2px;color:var(--ink);font:inherit}
+.lrow .rk{width:24px;flex:none;font:700 15px var(--disp);color:var(--dim);text-align:right}
+.lrow .who{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.lrow .who b{font:700 16px var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .who small{font:500 13px var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .who small.ln span.on{color:var(--ink);font-weight:700}
+.lrow .lv{color:var(--red);font-weight:700}
+.lrow .lbet{font-style:normal;color:#E0A100}
+.lrow .val{flex:none;min-width:48px;display:flex;flex-direction:column;align-items:flex-end}
+.lrow .val b{font:800 26px/1 var(--disp)}
+.lrow .val small{font:700 11px var(--body);color:var(--muted);letter-spacing:.5px}
 </style>
 </head>
 <body>
@@ -543,7 +555,7 @@ const TEAM_LGS = LEAGUES.filter(l => l.type === 'team');
 const COLLEGE_LGS = LEAGUES.filter(l => l.college);
 const BOOKS = ['DraftKings','FanDuel','Bet365','BetMGM','Fanatics','Hard Rock','theScore','BetRivers','betPARX','Caesars','ESPN BET'];
 const BOOK_MAP = {draftkings:'DraftKings', fanduel:'FanDuel', betmgm:'BetMGM', caesars:'Caesars', espnbet:'ESPN BET', bet365:'Bet365', fanatics:'Fanatics', hardrock:'Hard Rock', hardrockbet:'Hard Rock', betrivers:'BetRivers', thescore:'theScore', betparx:'betPARX'};
-const BUILD = '2026-12-20 v63';
+const BUILD = '2026-12-23 v64';
 /* The Call Sheet lives on the same site (jibboo72.github.io), so its saved
    data and its published odds file are both readable from here. */
 const CS_KEY = 'nfl-call-sheet-v3';
@@ -4983,6 +4995,59 @@ function leaderText(cat){
 }
 
 /* ---------- LEAGUE ---------- */
+/* ---------- Live stat leaders (NBA) ----------
+   Every player in the day's started games, from each game's box score,
+   sorted by the stat you pick. Refreshes with the screen (every 30 s). */
+const LEADERS_LG = ['nba'];
+const LEAD_STATS = [['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST'], ['pra', 'PRA']];
+function leaderRows(evs){
+  const rows = [];
+  evs.forEach(ev => {
+    const s = ev._s; if (!s) return;
+    const props = betsFor(ev).filter(b => b.type === 'prop').map(b => ' ' + String(b.pick || '').toLowerCase() + ' ');
+    ((s.boxscore && s.boxscore.players) || []).forEach(tg => {
+      const c = (tg.statistics || [])[0]; if (!c) return;
+      const lab = (c.labels || c.names || []).map(x => String(x).toUpperCase());
+      const ix = k => lab.indexOf(k);
+      (c.athletes || []).forEach(a => {
+        if (!a.athlete || a.didNotPlay || !(a.stats || []).length) return;
+        const v = k => { const i = ix(k); const n = i >= 0 ? parseFloat(String(a.stats[i]).split('-')[0]) : NaN; return isNaN(n) ? 0 : n; };
+        const min = v('MIN'); if (!min && !v('PTS') && !v('REB') && !v('AST')) return;
+        const name = a.athlete.displayName || '';
+        const nm = name.toLowerCase().replace(/\s+(jr|sr|ii|iii|iv)\.?$/i, ''), last = nm.split(' ').pop();
+        rows.push({id: a.athlete.id, name, short: boxName(a.athlete), team: (tg.team && tg.team.abbreviation) || '', ev,
+          pts: v('PTS'), reb: v('REB'), ast: v('AST'), tpm: v('3PT'), min,
+          pra: v('PTS') + v('REB') + v('AST'), bet: props.some(t => t.includes(' ' + nm + ' ') || (last.length >= 4 && new RegExp('[^a-z]' + reEsc(last) + '[^a-z]').test(t)))});
+      });
+    });
+  });
+  return rows;
+}
+function leadersBody(l, evs, p){
+  const st = p.ls || store.get('leadStat', 'pts'), only = p.lo === undefined ? store.get('leadLive', false) : p.lo;
+  const live = evs.filter(e => e.state === 'in').length, started = evs.filter(e => e.state !== 'pre').length;
+  const pickStat = k => { store.set('leadStat', k); setP({ls: k, page: 0}); };
+  const pickLive = v => { store.set('leadLive', v); setP({lo: v, page: 0}); };
+  let html = `<div style="margin-top:10px">${dateNav(p.date, dt => setP({date: dt, page: 0}))}</div>`;
+  html += `<div class="chips sm" style="margin-top:10px">${LEAD_STATS.map(([k, t]) => `<button class="chip ${st === k ? 'on' : ''}" data-h="${h(() => pickStat(k))}">${t}</button>`).join('')}<span style="flex:1"></span><button class="chip ${only ? 'on' : ''}" data-h="${h(() => pickLive(!only))}">${liveDot}Live only</button></div>`;
+  if (p.date === today() && live) html += `<div style="margin-top:6px;text-align:center">${updLine()}</div>`;
+  let rows = leaderRows(only ? evs.filter(e => e.state === 'in') : evs);
+  rows.sort((a, b) => b[st] - a[st] || b.pra - a.pra || a.min - b.min);
+  if (!started) return html + `<div class="empty">No games have started yet.${evs.length ? ' Leaders show up at tip-off.' : ''}</div>`;
+  if (!rows.length) return html + `<div class="empty">${only ? 'No games are live right now.' : 'No box scores yet.'}</div>`;
+  const all = p.lall, shown = all ? rows : rows.slice(0, 25);
+  const lab = (LEAD_STATS.find(x => x[0] === st) || [, 'PTS'])[1];
+  html += `<div class="ldr">${shown.map((r, i) => {
+    const g = r.ev, clock = g.state === 'in' ? `<span class="lv">${liveDot}${esc(g.detail)}</span>` : `<span>${esc(g.state === 'post' ? 'Final' : g.detail)}</span>`;
+    const line = LEAD_STATS.filter(x => x[0] !== 'pra').map(([k, t]) => `<span class="${k === st ? 'on' : ''}">${r[k]} ${t}</span>`).join(' · ') + (r.tpm ? ` · ${r.tpm} 3PM` : '') + ` · ${r.min} MIN`;
+    return `<button class="lrow" data-h="${h(() => go('game', {lg: g.lg, path: g.path, id: g.id, tab: 'court'}))}">
+      <span class="rk">${i + 1}</span>
+      <span class="who"><b>${esc(r.short)}${r.bet ? ' <i class="lbet" title="On your bets">★</i>' : ''}</b><small>${esc(r.team)} · ${clock}</small><small class="ln">${line}</small></span>
+      <span class="val"><b>${r[st]}</b><small>${lab}</small></span></button>`;
+  }).join('')}</div>`;
+  if (rows.length > shown.length) html += `<div style="text-align:center;margin-top:10px"><button class="chip" data-h="${h(() => setP({lall: true}))}">Show all ${rows.length}</button></div>`;
+  return html;
+}
 VIEWS.league = {
   async load(p){
     const l = LG[p.lg];
@@ -5003,6 +5068,12 @@ VIEWS.league = {
       const d = await getJSON(`${BASE}${l.path}/rankings`, 600000);
       return {rank: d};
     }
+    if (p.mode === 'leaders'){
+      const evs = (await board(l, p.date)).map(e => norm(e, l.key));
+      const started = evs.filter(e => e.state !== 'pre');
+      await Promise.allSettled(started.map(async e => { e._s = await getJSON(`${BASE}${e.path}/summary?event=${e.id}`, 20000); }));
+      return {evs};
+    }
     const ctx = (l.key === 'nfl' || l.key === 'cfb') ? await scoreCtx(l.key) : null;
     if (l.key === 'cfb'){
       const c = CFB[p.conf || 'fbs'];
@@ -5020,7 +5091,7 @@ VIEWS.league = {
     const canStand = l.type === 'team' && !l.nostand;
     const mode = p.mode || 'scores';
     let html = p.embed ? '' : `<h1 class="title">${esc(l.name.toUpperCase())}</h1>`;
-    const modes = ['scores'].concat(l.rankings ? ['rankings'] : [], canStand ? ['standings'] : []);
+    const modes = ['scores'].concat(LEADERS_LG.includes(l.key) ? ['leaders'] : [], l.rankings ? ['rankings'] : [], canStand ? ['standings'] : []);
     if (modes.length > 1) html += `<div class="seg" style="margin-top:${p.embed ? 0 : 8}px">${modes.map(m => `<button class="${mode === m ? 'on' : ''}" data-h="${h(() => setP({mode: m, page: 0}))}">${m.toUpperCase()}</button>`).join('')}</div>`;
     const room = avail;
     if (l.key === 'cfb' && mode !== 'rankings') html += `<div class="chips sm scrollx" style="margin-top:10px">${CFB_CONF.map(c => `<button class="chip ${(p.conf || 'fbs') === c.k ? 'on' : ''}" data-h="${h(() => setP({conf: c.k}))}">${c.l}</button>`).join('')}</div>`;
@@ -5034,6 +5105,7 @@ VIEWS.league = {
     }
     if (mode === 'standings') return html + standingsBody(l, d.stand, p, room);
     if (mode === 'rankings') return html + rankingsBody(l, d.rank, p, room);
+    if (mode === 'leaders') return html + leadersBody(l, d.evs || [], p);
     if (l.type === 'team'){
       let evs = (d.nevs || d.evs.map(e => norm(e, l.key))).slice().sort(sortEvents);
       if (l.key === 'cbb') evs = cbbFilter(evs, d.confs || [], d.ck);
